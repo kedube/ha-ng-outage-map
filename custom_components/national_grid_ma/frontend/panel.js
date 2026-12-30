@@ -48,6 +48,21 @@ const town = (m) => {
   return escape(label.replace(/,\s*/g, ", "));
 };
 
+// National Grid MA's public location layer colors by affected customers.
+const areaColors = [
+  [50, "1–50", "#01a75a"],
+  [500, "51–500", "#007ea8"],
+  [1000, "501–1,000", "#a23dd9"],
+  [5000, "1,001–5,000", "#bf8808"],
+  [Infinity, "5,001+", "#be281e"],
+];
+
+function areaColor(marker) {
+  const customers = Number(marker.info.customers?.replace(/^</, ""));
+  if (marker.count > 1 || !customers) return "#0000ff";
+  return areaColors.find(([limit]) => customers <= limit)[2];
+}
+
 function details(m) {
   const group = m.incidents.length > 0;
   const items = group ? m.incidents : [m.info];
@@ -77,6 +92,7 @@ class OutagePanel extends HTMLElement {
     this.root = this.attachShadow({ mode: "open" });
     this.selected = -1;
     this.pins = [];
+    this.boundaries = [];
     this.root.innerHTML = `
       <link rel="stylesheet" href="${new URL("vendor/leaflet.css", import.meta.url)}">
       <link rel="stylesheet" href="${new URL("panel.css", import.meta.url)}">
@@ -93,7 +109,7 @@ class OutagePanel extends HTMLElement {
         <aside>
           <section id="summary" aria-live="polite"></section>
           <div id="reports"></div>
-          <footer>Locations are approximate. All times are Eastern. Restoration estimates can change.</footer>
+          <footer>Locations and shaded outage areas are approximate. All times are Eastern. Restoration estimates can change.</footer>
         </aside>
         <div class="canvas">
           <!-- Position before Leaflet initializes, even when the CSS is still loading. -->
@@ -103,7 +119,16 @@ class OutagePanel extends HTMLElement {
             <button id="in" aria-label="Zoom in">${icon("plus")}</button>
             <button id="out" aria-label="Zoom out">${icon("minus")}</button>
           </div>
-          <div class="legend"><i></i> Center <i></i> Outage <i></i> Radius</div>
+          <div class="legend"><i></i> Center <i></i> Outage <i></i> Radius
+            <details id="area-key" hidden>
+              <summary>Areas</summary>
+              <div class="area-colors">
+                <b>Customers affected</b>
+                ${areaColors.map(([, label, color]) => `<span><i style="background:${color}"></i>${label}</span>`).join("")}
+                <span><i style="background:#0000ff"></i>Grouped or unknown</span>
+              </div>
+            </details>
+          </div>
           <div id="tile-error" hidden>Street map unavailable</div>
         </div>
       </main>`;
@@ -243,6 +268,10 @@ class OutagePanel extends HTMLElement {
     status.innerHTML = available ? `<span>Updated </span>${date(updated)} ET` : "Unavailable";
     this.pins.forEach((p) => p.remove());
     this.pins = [];
+    this.boundaries.forEach((shape) => shape?.remove());
+    this.boundaries = [];
+    this.$("area-key").hidden = true;
+    this.$("area-key").open = false;
     this.$("reports").innerHTML = "";
     this.$("summary").innerHTML = `
       <div class="overview ${available ? "" : "offline"}">
@@ -283,10 +312,25 @@ class OutagePanel extends HTMLElement {
             <span class="eta">${icon("clock")} Est. restoration
               <b data-etr="${m.info.etr || ""}">${eta(m.info.etr)}</b></span>
           </button>
-          <div hidden>${details(m)}</div>
+          <div hidden>
+            ${m.boundaries?.length ? "" : '<p class="no-area">National Grid provided a pin only for this report.</p>'}
+            ${details(m)}
+          </div>
         </article>`,
         )
         .join("")}`;
+    this.boundaries = markers.map((marker, index) => {
+      if (!marker.boundaries?.length) return null;
+      return L.polygon(marker.boundaries, {
+        className: "outage-boundary",
+        color: "#000",
+        opacity: 0.8,
+        weight: 1,
+        fillColor: areaColor(marker),
+        fillOpacity: 0.4,
+      }).addTo(this.map).on("click", () => this.select(index, true));
+    });
+    this.$("area-key").hidden = !this.boundaries.some(Boolean);
     this.pins = markers.map((m, index) => {
       const pin = L.marker([m.lat, m.lon], {
         title: `Outage location ${index + 1}`,
@@ -314,7 +358,14 @@ class OutagePanel extends HTMLElement {
           row.offsetHeight > this.$("reports").parentElement.clientHeight ? "start" : "nearest",
       });
     if (this.selected !== -1 && !fromMap) {
-      this.map.setView(this.pins[index].getLatLng(), Math.max(14, this.map.getZoom()));
+      const pin = this.pins[index].getLatLng();
+      const shape = this.boundaries[index];
+      if (shape) {
+        const bounds = L.latLngBounds([shape.getBounds(), pin]);
+        this.map.fitBounds(bounds, { padding: [44, 44], maxZoom: 17 });
+      } else {
+        this.map.setView(pin, Math.max(14, this.map.getZoom()));
+      }
     }
   }
 
@@ -328,6 +379,11 @@ class OutagePanel extends HTMLElement {
         row.lastElementChild.hidden = !active;
         this.pins[i].getElement().classList.toggle("active", active);
         this.pins[i].setZIndexOffset(active ? 1000 : 0);
+        const shape = this.boundaries[i];
+        if (shape) {
+          shape.setStyle({ weight: active ? 3 : 1, fillOpacity: active ? 0.55 : 0.4 });
+          if (active) shape.bringToFront();
+        }
       });
   }
 }

@@ -86,7 +86,8 @@ async def test_monitor(tmp_path, unused_tcp_port):
         now = datetime.now(UTC).replace(microsecond=0)
         eta = now + timedelta(hours=1)
         report = Incident("Wenham", "<5", "Assigned", "Weather", now, eta)
-        marker = Marker(42.606, -70.89, 0, 1, report, ())
+        ring = ((42.605, -70.89), (42.608, -70.891), (42.607, -70.889))
+        marker = Marker(42.606, -70.89, 0, 1, report, (), (ring,))
         with patch.object(
             OutageClient, "fetch", return_value=Snapshot(now, (marker,))
         ) as fetch:
@@ -119,6 +120,7 @@ async def test_monitor(tmp_path, unused_tcp_port):
             connection = MagicMock()
             handler(hass, connection, schema({"id": 1, "type": command}))
             payload = json.loads(json_bytes(connection.send_result.call_args.args[1]))
+            assert payload["markers"][0]["boundaries"] == [[list(p) for p in ring]]
             assert (
                 payload["available"]
                 and payload["markers"][0]["info"]["town"] == "Wenham"

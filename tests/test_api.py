@@ -60,6 +60,31 @@ def test_markers():
     assert a.incidents[1].etr == datetime(2027, 1, 1, 0, 30, tzinfo=UTC)
     assert a.incidents[1].crew == "Assigned"
     assert b.info.cause == "Weather" and b.info.etr is None
+    assert a.boundaries == b.boundaries == ()
+
+
+def test_outage_boundaries():
+    # A closed Wenham ring from the MA feed. Each path starts from zero.
+    ring = "qh~bGfupoLoBbDi[~PmCbAr@mxAfAwBjBpC~D~HtHzPhLnb@"
+    marker = report()
+    marker["geom"]["a"] = [ring, None, "??", "??????", ring[:-1], ring]
+    (result,) = _markers([[marker]], LAT, LON, 2)
+    first, second = result.boundaries
+    assert first == second
+    assert len(first) == 10
+    assert first[0] == first[-1] == (42.59481, -70.86948)
+    assert first[1] == (42.59537, -70.8703)
+    assert first[-2] == (42.59694, -70.8638)
+    assert result.count == 1
+
+
+@pytest.mark.parametrize("areas", [None, [], "invalid", ["xx", {}, ""]])
+def test_bad_or_absent_outlines_leave_pin_available(areas):
+    marker = report()
+    marker["geom"]["a"] = areas
+    (result,) = _markers([[marker]], LAT, LON, 2)
+    assert result.boundaries == ()
+    assert result.info.town == "Wenham"
 
 
 @pytest.mark.parametrize("point", ["", "xx", "?", "~~~~~~~~~~~"])

@@ -16,6 +16,9 @@ STATE_URL = (
 EARTH_MI = 3958.76
 MAX_AGE = timedelta(minutes=20)
 
+type Point = tuple[float, float]
+type Ring = tuple[Point, ...]
+
 
 @dataclass(frozen=True)
 class Incident:
@@ -39,6 +42,7 @@ class Marker:
     count: int
     info: Incident
     incidents: tuple[Incident, ...]
+    boundaries: tuple[Ring, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,25 +92,58 @@ def _incident(desc: dict) -> Incident:
     )
 
 
-def _point(encoded: str) -> tuple[float, float]:
-    """Decode the first latitude/longitude of a precision-5 encoded polyline."""
-    chars = iter(encoded)
+def _decode_path(encoded: str) -> tuple[Point, ...]:
+    """Decode KUBRA's precision-5 coordinate deltas in latitude, longitude order."""
+    index = 0
 
-    def coordinate() -> float:
+    def delta() -> int:
+        nonlocal index
         number = 0
         for shift in range(0, 30, 5):
-            value = ord(next(chars, " ")) - 63
+            if index >= len(encoded):
+                raise ValueError("Incomplete outage coordinate")
+            value = ord(encoded[index]) - 63
+            index += 1
             if not 0 <= value <= 63:
                 raise ValueError("Malformed outage coordinate")
             number |= (value & 31) << shift
             if value < 32:
-                return ((number >> 1) ^ -(number & 1)) / 100000
+                return (number >> 1) ^ -(number & 1)
         raise ValueError("Outage coordinate too long")
 
-    lat, lon = coordinate(), coordinate()
-    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-        raise ValueError("Invalid outage location")
-    return lat, lon
+    lat = lon = 0
+    points = []
+    while index < len(encoded):
+        lat += delta()
+        lon += delta()
+        if not (-9000000 <= lat <= 9000000 and -18000000 <= lon <= 18000000):
+            raise ValueError("Invalid outage location")
+        points.append((lat / 100000, lon / 100000))
+    if not points:
+        raise ValueError("Empty outage geometry")
+    return tuple(points)
+
+
+def _point(encoded: str) -> Point:
+    return _decode_path(encoded)[0]
+
+
+def _boundaries(geom: dict) -> tuple[Ring, ...]:
+    """Keep valid area rings independently. A report may have only a pin."""
+    areas = geom.get("a")
+    if not isinstance(areas, list):
+        return ()
+    rings = []
+    for encoded in areas:
+        if not isinstance(encoded, str):
+            continue
+        try:
+            ring = _decode_path(encoded)
+        except ValueError:
+            continue
+        if len(set(ring)) >= 3:
+            rings.append(ring)
+    return tuple(rings)
 
 
 def _distance(lat: float, lon: float, other_lat: float, other_lon: float) -> float:
@@ -150,7 +187,8 @@ def _markers(
     markers = []
     for tile in tiles:
         for item in tile:
-            y, x = _point(item["geom"]["p"][0])
+            geom = item["geom"]
+            y, x = _point(geom["p"][0])
             miles = _distance(lat, lon, y, x)
             if miles > radius:
                 continue
@@ -159,7 +197,9 @@ def _markers(
             if count < 1:
                 raise ValueError("Invalid outage count")
             children = tuple(_incident(o) for o in desc.get("outages") or ())
-            markers.append(Marker(y, x, miles, count, _incident(desc), children))
+            markers.append(
+                Marker(y, x, miles, count, _incident(desc), children, _boundaries(geom))
+            )
     return tuple(sorted(markers, key=lambda m: m.miles))
 
 

@@ -54,11 +54,12 @@ To add it manually in HACS, follow these steps.
 
 ## Reading the map
 
-![Home Assistant sidebar panel showing numbered markers and a nearest-first outage list near Wenham](docs/panel.png)
+![Home Assistant sidebar panel showing shaded outage areas, numbered markers and a nearest-first outage list near Wenham](docs/panel.png)
 
 *Example snapshot from December 2026. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).*
 
 - The dashed circle shows the monitored area. Pan and zoom to inspect markers. The crosshair fits the circle back on screen. Use **Official map** to check beyond the monitored area.
+- Shaded outlines show approximate affected areas supplied by National Grid. Open **Areas** for the customer-count color key. Select an outline or pin to open its report, or select a report in the list to fit the whole outline on screen. Some reports, especially grouped outages, have only a pin.
 - Each marker represents one report location. A location can cover multiple outages. The headline counts all reported outages at those markers. Expand a group to see individual estimates when the feed provides them.
 - Panel times are Eastern. **Pending** means National Grid has no usable estimate. **Awaiting update** means the posted time passed and the outage is still listed. A count such as `<5` preserves the utility’s reporting threshold.
 - A nearby marker cannot confirm service at a specific address. Affected areas can extend beyond their approximate marker, especially when incidents are grouped. An empty list only means no markers were found in the circle. The location selector checks a rough Massachusetts bounding box and cannot verify your provider.
