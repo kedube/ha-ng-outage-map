@@ -18,5 +18,5 @@
   "issue_tracker": "https://github.com/kedube/ha-ng-outage-map/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.01"
+  "version": "0.02"
 }
