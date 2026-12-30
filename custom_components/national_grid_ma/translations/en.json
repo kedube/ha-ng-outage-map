@@ -8,12 +8,10 @@
         "data": {
           "location": "Neighborhood center",
           "radius_miles": "Monitoring radius",
-          "persistent_alerts": "Show notifications in Home Assistant",
           "mobile_targets": "Send alerts to these phones (optional)"
         },
         "data_description": {
           "radius_miles": "A half mile shows individual street-level reports where available.",
-          "persistent_alerts": "Show nearby outages, restoration estimates and feed interruptions.",
           "mobile_targets": "Choose Companion App devices for outage, estimate and clearing alerts. If the list is empty, enable notifications in the app, then return to Configure."
         }
       }
@@ -34,12 +32,10 @@
         "data": {
           "location": "Neighborhood center",
           "radius_miles": "Monitoring radius",
-          "persistent_alerts": "Show notifications in Home Assistant",
           "mobile_targets": "Send alerts to these phones (optional)"
         },
         "data_description": {
           "radius_miles": "A half mile shows individual street-level reports where available.",
-          "persistent_alerts": "Show nearby outages, restoration estimates and feed interruptions.",
           "mobile_targets": "Choose Companion App devices for outage, estimate and clearing alerts. If the list is empty, enable notifications in the app, then return to Configure."
         }
       }

@@ -8,7 +8,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 import yaml
 from homeassistant import bootstrap, core, loader
-from homeassistant.components.automation.config import async_validate_config_item
 from homeassistant.components.frontend import DATA_PANELS
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.helpers.json import json_bytes
@@ -20,7 +19,11 @@ from custom_components.national_grid_ma.api import (
     Snapshot,
 )
 from custom_components.national_grid_ma.config_flow import _schema
-from custom_components.national_grid_ma.const import DOMAIN, PANEL
+from custom_components.national_grid_ma.const import (
+    DOMAIN,
+    EVENT_NOTIFICATION,
+    PANEL,
+)
 
 BINARY = "binary_sensor.national_grid_ma_nearby_outage"
 COUNT = "sensor.national_grid_ma_nearby_outages"
@@ -36,7 +39,7 @@ def test_no_phone_configured():
     }
     schema = _schema(hass, settings)
     assert schema({})["mobile_targets"] == []
-    assert schema({})["persistent_alerts"] is True
+    assert "persistent_alerts" not in schema({})
 
 
 @pytest.mark.asyncio
@@ -61,13 +64,24 @@ async def test_monitor(tmp_path, unused_tcp_port):
     try:
         readme = (Path(__file__).parents[1] / "README.md").read_text()
         example = yaml.safe_load(readme.split("```yaml")[1].split("```")[0])
-        await async_validate_config_item(hass, "automation", example)
         pushes = []
+        automated = []
+        events = []
+
+        @core.callback
+        def listen(event):
+            # Automations can read the entities, so they must already be current.
+            events.append({**event.data, "state": hass.states.get(COUNT).state})
+
+        async def automate(call):
+            automated.append(call.data)
 
         async def receive(call):
             pushes.append(call.data)
 
         hass.services.async_register("notify", "mobile_app_test_phone", receive)
+        hass.services.async_register("notify", "mobile_app_your_phone", automate)
+        hass.bus.async_listen(EVENT_NOTIFICATION, listen)
         flow = hass.config_entries.flow
         result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
         settings = {
@@ -100,21 +114,38 @@ async def test_monitor(tmp_path, unused_tcp_port):
             assert hass.states.get(COUNT).state == "1"
             assert hass.states.get(ETA).state == eta.isoformat()
             assert hass.states.get(ETA).attributes["crew_status"] == "Assigned"
+            # Load the example last so its startup listener runs after the integration's.
+            assert not events and not pushes
+            (tmp_path / "configuration.yaml").write_text(
+                yaml.safe_dump({"automation": [example]})
+            )
+            await hass.services.async_call("automation", "reload", blocking=True)
+            assert len(hass.states.async_all("automation")) == 1
+            await hass.async_start()
+            await hass.async_block_till_done()
             assert len(pushes) == 1
+            assert events == [
+                {
+                    "type": "outage",
+                    "title": pushes[0]["title"],
+                    "message": pushes[0]["message"],
+                    "count": 1,
+                    "url": f"/{PANEL}",
+                    "state": "1",
+                }
+            ]
+            assert [dict(call) for call in automated] == [dict(pushes[0])]
             assert "1 nearby outage" in pushes[0]["title"]
             assert "Crew assigned" in pushes[0]["message"]
             assert "Wenham" in pushes[0]["message"]
             assert pushes[0]["data"]["url"] == f"/{PANEL}"
-            assert (
-                "Estimated restoration"
-                in hass.data["persistent_notification"][DOMAIN]["message"]
-            )
+            assert "Estimated restoration" in pushes[0]["message"]
             await entry.runtime_data.async_refresh()
             await hass.async_block_till_done()
-            assert len(pushes) == 1
+            assert len(pushes) == len(events) == 1
             assert await hass.config_entries.async_reload(entry.entry_id)
             await hass.async_block_till_done()
-            assert len(pushes) == 1
+            assert len(pushes) == len(events) == 1
             command = f"{DOMAIN}/outages"
             handler, schema = hass.data["websocket_api"][command]
             connection = MagicMock()
@@ -136,27 +167,42 @@ async def test_monitor(tmp_path, unused_tcp_port):
             assert hass.states.get(ETA).state == "unknown"
             assert hass.states.get(BINARY).state == "on"
             await hass.async_block_till_done()
-            assert len(pushes) == 2
+            assert len(pushes) == len(events) == 2
             assert "revised estimate" in pushes[-1]["message"]
+            assert events[-1]["message"] == pushes[-1]["message"]
 
             fetch.side_effect = TimeoutError()
             await entry.runtime_data.async_refresh()
             await hass.async_block_till_done()
             assert len(pushes) == 2
-            assert (
-                "unavailable" in hass.data["persistent_notification"][DOMAIN]["title"]
-            )
+            assert events[-1]["type"] == "unavailable"
+            assert events[-1]["count"] is None
+            assert "has not been confirmed" in events[-1]["message"]
+            # One interruption is one event, including across a reload.
+            await entry.runtime_data.async_refresh()
+            assert await hass.config_entries.async_reload(entry.entry_id)
+            await hass.async_block_till_done()
+            assert len(events) == 3
             assert hass.states.get(BINARY).state == "unavailable"
             assert hass.states.get(COUNT).state == "unavailable"
             handler(hass, connection, schema({"id": 2, "type": command}))
             assert connection.send_result.call_args.args[1]["available"] is False
             fetch.side_effect = None
+            await entry.runtime_data.async_refresh()
+            await hass.async_block_till_done()
+            assert len(pushes) == 2
+            assert len(events) == 4
+            assert events[-1]["type"] == "available"
+            assert events[-1]["count"] == 1
             fetch.return_value = Snapshot(now, ())
             await entry.runtime_data.async_refresh()
             await hass.async_block_till_done()
             assert len(pushes) == 3
             assert "No nearby outages listed" in pushes[-1]["title"]
             assert "Check your own service" in pushes[-1]["message"]
+            assert len(events) == 5
+            assert events[-1]["type"] == "cleared"
+            assert events[-1]["count"] == 0
             options = hass.config_entries.options
             result = await options.async_init(entry.entry_id)
             await options.async_configure(
@@ -165,6 +211,7 @@ async def test_monitor(tmp_path, unused_tcp_port):
             await hass.async_block_till_done()
             assert entry.runtime_data.client.radius == 3
             assert len(pushes) == 3
+            assert len(events) == 5
             assert hass.states.get(BINARY).state == "off"
             assert hass.states.get(COUNT).state == "0"
             assert hass.states.get(ETA).state == "unknown"
@@ -172,12 +219,13 @@ async def test_monitor(tmp_path, unused_tcp_port):
             fetch.return_value = Snapshot(now, (marker,))
             await options.async_configure(
                 result["flow_id"],
-                {**settings, "persistent_alerts": False, "mobile_targets": []},
+                {**settings, "mobile_targets": []},
             )
             await hass.async_block_till_done()
             assert hass.states.get(BINARY).state == "on"
-            assert DOMAIN not in hass.data["persistent_notification"]
             assert len(pushes) == 3
+            assert len(events) == 6
+            assert events[-1]["type"] == "outage"
             assert await hass.config_entries.async_unload(entry.entry_id)
             assert PANEL not in hass.data[DATA_PANELS]
 
@@ -187,6 +235,9 @@ async def test_monitor(tmp_path, unused_tcp_port):
             await hass.async_block_till_done()
             assert hass.states.get(BINARY).state == "unavailable"
             assert PANEL in hass.data[DATA_PANELS]
+            assert events[-1]["type"] == "unavailable"
             assert await hass.config_entries.async_unload(entry.entry_id)
+            assert len(automated) == len(events) == 7
+            assert DOMAIN not in hass.data.get("persistent_notification", {})
     finally:
         await hass.async_stop(force=True)

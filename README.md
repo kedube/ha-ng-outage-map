@@ -15,7 +15,7 @@
 
 ![Illustration of a Massachusetts harbor neighborhood at dusk with a blue monitoring radius and three red outage markers](docs/hero.png)
 
-Track nearby power outages in National Grid’s Massachusetts electric service area from Home Assistant. Open **Outage map** in the sidebar to check restoration estimates, crew assignments, affected customers and causes. Get alerts in Home Assistant or on your phone, even when the map is closed.
+Track nearby power outages in National Grid’s Massachusetts electric service area from Home Assistant. Open **Outage map** in the sidebar to check restoration estimates, crew assignments, affected customers and causes. Get alerts on your phone or build your own with Home Assistant automations, even when the map is closed.
 
 [Installation](#installation) · [Panel preview](#reading-the-map) · [Notifications](#notifications) · [Automation example](#custom-automations) · [Releases](#publishing-a-release)
 
@@ -47,10 +47,10 @@ To add it manually in HACS, follow these steps.
 
 1. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and search for **National Grid MA Outages**.
 2. Choose your neighborhood center and a radius from **0.25 to 5 miles**. The defaults are Home Assistant’s location and **0.5 mile**, which gives more detailed markers than a town-wide search. All signed-in users can see the selected point.
-3. Leave **Show notifications in Home Assistant** enabled for in-app notices. For push alerts, select devices under **Send alerts to these phones**. If the list is empty, [enable Companion App notifications](https://companion.home-assistant.io/docs/notifications/notifications-basic/) and return to **Configure**.
+3. For push alerts, select devices under **Send alerts to these phones**, or leave it empty and use [automations](#custom-automations) instead. If no devices are listed, [enable Companion App notifications](https://companion.home-assistant.io/docs/notifications/notifications-basic/) and return to **Configure**.
 4. Open **Outage map** in the sidebar. Refresh the browser if the panel hasn’t appeared. Check the map’s update time and the blue monitoring circle. To change the area or alerts, use the sliders icon as an administrator, then select **Configure**.
 
-**Updating** — Use HACS to download the update or replace only `custom_components/national_grid_ma/` with the new copy. Restart Home Assistant and refresh your browser. Existing settings are preserved. If you used the earlier example automation, disable it before enabling built-in notifications to avoid duplicates.
+**Updating** — Use HACS to download the update or replace only `custom_components/national_grid_ma/` with the new copy. Restart Home Assistant and refresh your browser. Your location, radius and phone selections are preserved. Versions through 0.03 also posted a notice in Home Assistant’s own notification list. Later versions fire an [event for automations](#custom-automations) instead.
 
 ## Reading the map
 
@@ -67,58 +67,53 @@ To add it manually in HACS, follow these steps.
 
 ## Notifications
 
-Alerts work with the sidebar closed. No YAML is needed. If an outage is already listed when you enable alerts, the first successful check sends the current status.
+Alerts work with the sidebar closed. Each one is an event that your [automations](#custom-automations) can act on, and can also go straight to phones you select. The integration adds nothing to Home Assistant’s own notification list. If an outage is already listed when you set up the integration, the first successful check sends the current status.
 
-- Each notice shows the total outage count and details for the closest reported location. It includes distance, affected customers, estimated restoration in Eastern time, crew status and cause when available. Tap the map link for all reports.
-- The integration updates one [persistent notification](https://www.home-assistant.io/integrations/persistent_notification/) in Home Assistant. A failed check shows an unavailable warning. Only a successful check with no remaining markers can produce a clearing notice.
-- Phone alerts go only to the Companion App devices you select. A changed count or changed details for the closest report, including a revised or expired estimate, trigger a new update. When the last report clears, you get a final message. Changes to a more distant estimate alone are visible on the map. Unchanged updates are suppressed across restarts. The last active notification sent to each phone is saved locally in Home Assistant.
+- Each outage alert shows the total outage count and details for the closest reported location. It includes distance, affected customers, estimated restoration in Eastern time, crew status and cause when available. Tap a phone alert to open the map for all reports.
+- A changed count or changed details for the closest report, including a revised or expired estimate, trigger a new alert. When the last report clears, you get a final one. Only a successful check with no remaining markers can produce it. Changes to a more distant estimate alone are visible on the map.
+- Phone alerts go only to the Companion App devices you select, and need no YAML. Failed map checks are sent as events only.
+- Unchanged updates are suppressed across restarts. The last status sent as an event and to each phone is saved locally in Home Assistant.
 - If the Home Assistant host or your internet connection loses power, checks and alerts can stop. For an independent backup, use [National Grid’s own outage alerts](https://outagemap.ma.nationalgridus.com/).
 
 ## Custom automations
 
-The integration creates three entities on the **National Grid MA** device. Entity IDs can vary if you rename them.
+The integration fires a `national_grid_ma_notification` event for each alert. Use it as an event trigger to notify any service, flash a light or run a script. These fields are available under `trigger.event.data`.
+
+| Field | Meaning |
+| --- | --- |
+| `type` | `outage` for a new or changed status, `cleared` when the last report is gone, `unavailable` when map checks start failing, or `available` when checks resume and the status is unchanged. If the status changed during the interruption, you get `outage` or `cleared` instead of `available`. |
+| `title`, `message` | Ready-to-send text. |
+| `count` | Total reported outages in the circle. Empty for `unavailable`. |
+| `url` | Path to the outage map panel. |
+
+This example forwards every event to a phone and replaces the previous alert each time. Paste it into a new automation’s YAML editor and change `notify.mobile_app_your_phone` to your own action. Leave that phone unselected in the integration’s settings to avoid duplicates.
+
+```yaml
+alias: National Grid neighborhood outage
+mode: queued
+triggers:
+  - trigger: event
+    event_type: national_grid_ma_notification
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: "{{ trigger.event.data.title }}"
+      message: "{{ trigger.event.data.message }}"
+      data:
+        tag: national_grid_ma
+        url: "{{ trigger.event.data.url }}"
+        clickAction: "{{ trigger.event.data.url }}"
+```
+
+To act on one kind of alert, add `event_data` to the trigger, such as `type: outage`. To watch events arrive, listen to `national_grid_ma_notification` in the **Events** tab of Home Assistant’s developer tools.
+
+The integration also creates three entities on the **National Grid MA** device. They are already up to date when an event fires, so automations can read them for more detail. Entity IDs can vary if you rename them.
 
 | Default entity ID | Meaning |
 | --- | --- |
 | `binary_sensor.national_grid_ma_nearby_outage` | On when at least one outage is reported in the circle. |
 | `sensor.national_grid_ma_nearby_outages` | Total reported outages in the circle. |
 | `sensor.national_grid_ma_nearest_restoration` | Timestamp for the closest marker, or unknown if no current estimate exists for it. Attributes include distance, town, customer count, crew status, cause, start time and number of outages at that marker. |
-
-If you prefer a custom notification that disappears when reports clear, turn off **Show notifications in Home Assistant** and paste this example into a new automation’s YAML editor.
-
-```yaml
-alias: National Grid neighborhood outage
-mode: restart
-triggers:
-  - trigger: state
-    entity_id: binary_sensor.national_grid_ma_nearby_outage
-    to:
-      - "on"
-      - "off"
-  - trigger: state
-    entity_id: sensor.national_grid_ma_nearest_restoration
-    to: null
-actions:
-  - delay: "00:00:02"
-  - choose:
-      - conditions: "{{ is_state('binary_sensor.national_grid_ma_nearby_outage', 'on') }}"
-        sequence:
-          - action: persistent_notification.create
-            data:
-              notification_id: custom_national_grid_ma
-              title: Nearby power outage
-              message: >-
-                {% set eta = states('sensor.national_grid_ma_nearest_restoration') %}
-                Closest report · Estimated restoration
-                {{ as_local(as_datetime(eta)).strftime('%b %d, %I:%M %p %Z')
-                   if as_datetime(eta, none) else 'pending' }}.
-                [Open outage map](/national-grid-ma)
-      - conditions: "{{ is_state('binary_sensor.national_grid_ma_nearby_outage', 'off') }}"
-        sequence:
-          - action: persistent_notification.dismiss
-            data:
-              notification_id: custom_national_grid_ma
-```
 
 ## Data and privacy
 

@@ -6,7 +6,6 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
-    BooleanSelector,
     LocationSelector,
     NumberSelector,
     NumberSelectorConfig,
@@ -19,7 +18,6 @@ from homeassistant.helpers.selector import (
 from .const import (
     CONF_LOCATION,
     CONF_MOBILE,
-    CONF_PERSISTENT,
     CONF_RADIUS,
     DOMAIN,
     NAME,
@@ -50,9 +48,6 @@ def _schema(hass: HomeAssistant, defaults: dict[str, Any]) -> vol.Schema:
                     mode=NumberSelectorMode.SLIDER,
                 )
             ),
-            vol.Optional(
-                CONF_PERSISTENT, default=defaults.get(CONF_PERSISTENT, True)
-            ): BooleanSelector(),
             vol.Optional(CONF_MOBILE, default=saved): SelectSelector(
                 SelectSelectorConfig(
                     options=targets, multiple=True, mode=SelectSelectorMode.DROPDOWN
