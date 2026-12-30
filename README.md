@@ -1,9 +1,17 @@
-<h1>
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="custom_components/national_grid_ma/brand/dark_logo.png">
     <img alt="National Grid MA Outages" src="custom_components/national_grid_ma/brand/logo.png" width="320">
   </picture>
 </h1>
+
+<p align="center">
+  <a href="#installation"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg" alt="HACS Custom"></a>
+  <a href="https://github.com/kedube/ha-ng-outage-map/releases/latest"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2Fkedube%2Fha-ng-outage-map%2Freleases%2Flatest&amp;query=%24.tag_name&amp;label=release&amp;color=blue" alt="Latest GitHub release"></a>
+  <a href="https://github.com/kedube/ha-ng-outage-map/actions/workflows/ci.yml"><img src="https://github.com/kedube/ha-ng-outage-map/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/Home%20Assistant-2026.2%2B-41BDF5.svg" alt="Home Assistant 2026.2+"></a>
+  <a href="https://github.com/kedube/ha-ng-outage-map/blob/main/LICENSE"><img src="https://img.shields.io/github/license/kedube/ha-ng-outage-map" alt="License"></a>
+</p>
 
 ![Illustration of a Massachusetts harbor neighborhood at dusk with a blue monitoring radius and three red outage markers](docs/hero.png)
 
@@ -17,7 +25,13 @@ Requires **Home Assistant 2026.2 or later** with the frontend enabled and an int
 
 Home Assistant [displays the bundled icon and logo](https://contributors.home-assistant.io/core/integrations/brands/#brand-images-for-custom-integrations) from 2026.3 onward. On 2026.2, the integration works with a generic icon.
 
-### Option A · HACS
+### Option A · HACS or Marketplace
+
+[![Open National Grid MA Outages in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=kedube&repository=ha-ng-outage-map&category=integration)
+
+The button opens this repository in HACS or, starting with [Home Assistant 2026.11](https://www.home-assistant.io/blog/2026/11/04/release-202611/), the Marketplace. You can also use **Settings → Marketplace → Add from link** and paste `https://github.com/kedube/ha-ng-outage-map`.
+
+To add it manually in HACS, follow these steps.
 
 1. In [HACS](https://www.hacs.xyz/docs/faq/custom_repositories/), open the **⋮** menu and select **Custom repositories**.
 2. Paste `https://github.com/kedube/ha-ng-outage-map`, choose **Integration**, and select **Add**.
