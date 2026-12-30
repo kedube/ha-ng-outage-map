@@ -14,6 +14,13 @@ TAG = re.compile(r"(0|[1-9][0-9]*)\.([0-9]{2})")
 REQUIRED = {
     "__init__.py",
     "brand/icon.png",
+    "brand/icon@2x.png",
+    "brand/logo.png",
+    "brand/logo@2x.png",
+    "brand/dark_icon.png",
+    "brand/dark_icon@2x.png",
+    "brand/dark_logo.png",
+    "brand/dark_logo@2x.png",
     "config_flow.py",
     "frontend/panel.css",
     "frontend/panel.js",

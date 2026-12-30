@@ -1,4 +1,9 @@
-# National Grid MA Outages
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="custom_components/national_grid_ma/brand/dark_logo.png">
+    <img alt="National Grid MA Outages" src="custom_components/national_grid_ma/brand/logo.png" width="320">
+  </picture>
+</h1>
 
 ![Illustration of a Massachusetts harbor neighborhood at dusk with a blue monitoring radius and three red outage markers](docs/hero.png)
 
@@ -9,6 +14,8 @@ Track nearby power outages in National Grid’s Massachusetts electric service a
 ## Installation
 
 Requires **Home Assistant 2026.2 or later** with the frontend enabled and an internet connection. No National Grid account, API key or extra dashboard resource is needed. Choose one installation method, then complete setup in Home Assistant.
+
+Home Assistant [displays the bundled icon and logo](https://contributors.home-assistant.io/core/integrations/brands/#brand-images-for-custom-integrations) from 2026.3 onward. On 2026.2, the integration works with a generic icon.
 
 ### Option A · HACS
 

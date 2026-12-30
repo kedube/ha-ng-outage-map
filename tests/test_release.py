@@ -1,6 +1,7 @@
 """Check the release numbering, metadata and manual install layout."""
 
 import json
+import struct
 from shutil import copytree
 from zipfile import ZipFile
 
@@ -51,6 +52,17 @@ def test_install_archive(tmp_path):
             "LICENSE",
         ):
             assert f"{COMPONENT}/{file}" in names
+        for theme in ("", "dark_"):
+            for kind in ("icon", "logo"):
+                for suffix in ("", "@2x"):
+                    png = archive.read(f"{COMPONENT}/brand/{theme}{kind}{suffix}.png")
+                    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+                    width, height = struct.unpack(">II", png[16:24])
+                    assert height == (512 if suffix else 256)
+                    if kind == "icon":
+                        assert width == height
+                    else:
+                        assert width > height
         assert (
             json.loads(archive.read(f"{COMPONENT}/manifest.json"))["version"] == version
         )
