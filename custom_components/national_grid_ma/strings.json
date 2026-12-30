@@ -1,0 +1,52 @@
+{
+  "title": "National Grid MA Outages",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Monitor a neighborhood",
+        "description": "Choose a point in National Grid’s Massachusetts service area. Outage markers are approximate. Everyone with access to the panel can see this point.",
+        "data": {
+          "location": "Neighborhood center",
+          "radius_miles": "Monitoring radius",
+          "persistent_alerts": "Show notifications in Home Assistant",
+          "mobile_targets": "Send alerts to these phones (optional)"
+        },
+        "data_description": {
+          "radius_miles": "A half mile shows individual street-level reports where available.",
+          "persistent_alerts": "Show nearby outages, restoration estimates and feed interruptions.",
+          "mobile_targets": "Choose Companion App devices for outage, estimate and clearing alerts. If the list is empty, enable notifications in the app, then return to Configure."
+        }
+      }
+    },
+    "error": {
+      "outside_ma": "Select a location in Massachusetts.",
+      "invalid_radius": "Choose a radius between 0.25 and 5 miles."
+    },
+    "abort": {
+      "single_instance_allowed": "This monitor is already set up. Use Configure to change your neighborhood."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Change neighborhood",
+        "description": "Choose a point in National Grid’s Massachusetts service area. Everyone with access to the panel can see this point.",
+        "data": {
+          "location": "Neighborhood center",
+          "radius_miles": "Monitoring radius",
+          "persistent_alerts": "Show notifications in Home Assistant",
+          "mobile_targets": "Send alerts to these phones (optional)"
+        },
+        "data_description": {
+          "radius_miles": "A half mile shows individual street-level reports where available.",
+          "persistent_alerts": "Show nearby outages, restoration estimates and feed interruptions.",
+          "mobile_targets": "Choose Companion App devices for outage, estimate and clearing alerts. If the list is empty, enable notifications in the app, then return to Configure."
+        }
+      }
+    },
+    "error": {
+      "outside_ma": "Select a location in Massachusetts.",
+      "invalid_radius": "Choose a radius between 0.25 and 5 miles."
+    }
+  }
+}

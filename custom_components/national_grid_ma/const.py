@@ -1,0 +1,10 @@
+"""National Grid Massachusetts integration constants."""
+
+DOMAIN = "national_grid_ma"
+NAME = "National Grid MA"
+PANEL = "national-grid-ma"
+CONF_LOCATION = "location"
+CONF_RADIUS = "radius_miles"
+CONF_PERSISTENT = "persistent_alerts"
+CONF_MOBILE = "mobile_targets"
+MAP_URL = "https://outagemap.ma.nationalgridus.com/"
